@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="ja" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0B0E12" id="theme-color-meta" />
+  <meta name="description" content="麻酔科医のための抜け漏れ特化チェックリスト＆一時接続薬剤トラッカー（折りたたみ端末・音声フィードバック対応PWA）" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>AnesFlow — 麻酔ポケットチェック</title>
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" type="image/svg+xml" href="./icons/icon.svg" />
+  <link rel="apple-touch-icon" href="./icons/icon-192.png" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div id="app-shell" class="app-shell">
+    <!-- Top Header -->
+    <header class="top-bar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+            <path d="M3 15h3l1.5-6h4l1.5 6H15" stroke="currentColor" stroke-opacity="0.35" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M9.5 14l3 3L20.5 8" stroke="var(--teal)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <h1 class="brand-title">
+          AnesFlow
+          <span id="case-clock" class="case-clock mono" title="症例経過時間">00:00</span>
+        </h1>
+      </div>
+
+      <div class="top-actions">
+        <button id="btn-audio-mode" class="icon-btn is-active" type="button" aria-label="音声フィードバック切替" title="音声モード切替">
+          <span id="audio-mode-icon" aria-hidden="true"></span>
+          <span id="audio-mode-label">音声</span>
+        </button>
+
+        <!-- Stealth Drug Menu Trigger -->
+        <button id="btn-stealth-rx" class="icon-btn is-stealth" type="button" aria-label="こっそり薬剤計算メニューを開く" title="薬剤量・γ検算（こっそりメニュー）">
+          Rx
+        </button>
+
+        <button id="btn-settings" class="icon-btn" type="button" aria-label="設定を開く" title="設定・表示切替">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="3"/>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Mobile / Cover Screen Compact Active-Lines & Timer Strip -->
+    <div id="mobile-strip" class="mobile-strip" aria-label="一時接続薬剤とタイマー"></div>
+
+    <!-- Main Adaptive Workspace -->
+    <main class="workspace">
+      <!-- Primary Checklist Pane -->
+      <section class="primary-pane" aria-label="麻酔チェックリスト">
+        <nav id="phase-nav" class="phase-nav" aria-label="麻酔フェーズ切替"></nav>
+
+        <div id="context-banner-slot"></div>
+
+        <div class="phase-head">
+          <div>
+            <h2 id="phase-title" class="phase-title"></h2>
+            <p id="phase-subtitle" class="phase-subtitle"></p>
+          </div>
+          <div class="phase-tools">
+            <button id="btn-read-current" class="subtle-btn" type="button" title="未完了の先頭項目を読み上げ">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+                <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
+              </svg>
+              読上
+            </button>
+            <button id="btn-edit-mode" class="subtle-btn" type="button" title="項目の追加・削除">
+              編集
+            </button>
+          </div>
+        </div>
+
+        <div id="phase-content"></div>
+
+        <!-- Bottom Thumb Action Bar -->
+        <footer class="mobile-footer">
+          <div class="footer-progress">
+            <span id="footer-progress-text" class="footer-progress-text mono">0 / 0</span>
+            <div class="footer-bar">
+              <div id="footer-bar-fill" class="footer-bar-fill" style="width:0%"></div>
+            </div>
+          </div>
+          <button id="btn-next-phase" class="footer-next-btn" type="button">
+            <span id="next-phase-label">次のフェーズへ</span>
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="9 18 15 12 9 6"/>
+            </svg>
+          </button>
+        </footer>
+      </section>
+
+      <!-- Secondary Cockpit Pane (Visible on Unfolded Android / Tablet / Flex-Stand Mode) -->
+      <aside class="secondary-pane" aria-label="一時接続薬剤とタイマー">
+        <!-- Active Lines / Temporary Meds Tracker -->
+        <div class="panel-card">
+          <div class="panel-head">
+            <h3 class="panel-title">
+              一時接続・投与中トラッカー
+              <span id="lines-count-badge" class="count-badge">0</span>
+            </h3>
+            <button id="btn-toggle-line-presets" class="subtle-btn" type="button">+ 追加</button>
+          </div>
+          <div id="desktop-active-lines" class="active-lines-list"></div>
+          <div id="desktop-line-presets" class="preset-grid"></div>
+          <form id="desktop-custom-line-form" class="custom-line-form" style="display:none;">
+            <input id="desktop-custom-line-name" class="text-input" type="text" placeholder="薬剤名（例: Mg, インスリン）" required />
+            <input id="desktop-custom-line-min" class="text-input mono" type="number" min="1" max="360" value="20" title="通知までの分数" required />
+            <button class="primary-btn" type="submit">開始</button>
+          </form>
+        </div>
+
+        <!-- Live Mini Timers -->
+        <div class="panel-card">
+          <div class="panel-head">
+            <h3 class="panel-title">稼働タイマー</h3>
+            <span class="mono" style="font-size:11px;color:var(--text-muted);">タップで開始/停止</span>
+          </div>
+          <div id="desktop-timers" class="timer-row"></div>
+        </div>
+
+        <!-- Quiet Case Timeline Log -->
+        <div class="panel-card">
+          <div class="panel-head">
+            <h3 class="panel-title">記録ログ（申し送り用）</h3>
+            <button id="btn-copy-log" class="subtle-btn" type="button">コピー</button>
+          </div>
+          <div id="desktop-timeline" class="timeline-list"></div>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <!-- Shared Backdrop -->
+  <div id="drawer-overlay" class="overlay"></div>
+
+  <!-- Stealth Drug Calculator Drawer -->
+  <aside id="drawer-rx" class="drawer" aria-label="こっそり薬剤量検算メニュー">
+    <div class="drawer-head">
+      <h2 class="drawer-title">
+        <span class="mono" style="color:var(--teal-text);">Rx</span>
+        薬剤量・γ検算（こっそり）
+      </h2>
+      <button class="icon-btn" data-close-drawer type="button" aria-label="閉じる">✕</button>
+    </div>
+    <div class="drawer-body">
+      <div class="weight-box">
+        <div class="weight-top">
+          <div>
+            <div style="font-size:11.5px;color:var(--text-muted);font-weight:600;">体重（実測）</div>
+            <div class="weight-display"><span id="rx-weight-val">60</span><span style="font-size:14px;font-weight:600;margin-left:3px;">kg</span></div>
+          </div>
+          <div class="weight-stepper">
+            <button class="step-btn" data-w-delta="-5" type="button">-5</button>
+            <button class="step-btn" data-w-delta="-1" type="button">-1</button>
+            <button class="step-btn" data-w-delta="1" type="button">+1</button>
+            <button class="step-btn" data-w-delta="5" type="button">+5</button>
+          </div>
+        </div>
+        <input id="rx-weight-slider" class="range-slider" type="range" min="3" max="130" step="1" value="60" />
+
+        <div class="anthro-row">
+          <label>身長
+            <input id="rx-height" type="number" min="50" max="220" value="165" style="width:62px;" /> cm
+          </label>
+          <select id="rx-sex" aria-label="性別">
+            <option value="M">男性</option>
+            <option value="F">女性</option>
+          </select>
+          <span id="rx-ibw-text" class="mono" style="color:var(--text-primary);font-weight:600;">IBW 61.5 kg</span>
+        </div>
+      </div>
+
+      <div id="rx-tabs" class="calc-tabs">
+        <button class="calc-tab is-active" data-rx-tab="induction" type="button">導入・筋弛緩</button>
+        <button class="calc-tab" data-rx-tab="gamma" type="button">維持・γ換算</button>
+        <button class="calc-tab" data-rx-tab="reversal" type="button">拮抗・昇圧</button>
+        <button class="calc-tab" data-rx-tab="analgesia" type="button">鎮痛・局麻</button>
+        <button class="calc-tab" data-rx-tab="peds" type="button">小児</button>
+      </div>
+
+      <div id="rx-content" class="drug-list"></div>
+
+      <div class="disclaimer">
+        暗算の検算・備忘録用です。実際の投与量は患者状態・臓器機能・添付文書に基づき臨床判断してください。
+      </div>
+    </div>
+  </aside>
+
+  <!-- Mobile Active Lines Sheet Drawer -->
+  <aside id="drawer-lines" class="drawer" aria-label="一時接続薬剤の管理">
+    <div class="drawer-head">
+      <h2 class="drawer-title">一時接続・投与中トラッカー</h2>
+      <button class="icon-btn" data-close-drawer type="button" aria-label="閉じる">✕</button>
+    </div>
+    <div class="drawer-body">
+      <div id="mobile-active-lines" class="active-lines-list"></div>
+
+      <div>
+        <div style="font-size:12px;font-weight:700;color:var(--text-muted);margin-bottom:8px;">ワンタップ追加</div>
+        <div id="mobile-line-presets" class="preset-grid" style="margin-top:0;padding-top:0;border-top:none;"></div>
+      </div>
+
+      <form id="mobile-custom-line-form" class="custom-line-form">
+        <input id="mobile-custom-line-name" class="text-input" type="text" placeholder="カスタム薬剤名" required />
+        <input id="mobile-custom-line-min" class="text-input mono" type="number" min="1" max="360" value="20" required />
+        <button class="primary-btn" type="submit">追加</button>
+      </form>
+
+      <div style="padding-top:12px;border-top:1px solid var(--border);">
+        <div style="font-size:12px;font-weight:700;color:var(--text-muted);margin-bottom:8px;">稼働タイマー</div>
+        <div id="mobile-timers" class="timer-row"></div>
+      </div>
+
+      <div style="padding-top:12px;border-top:1px solid var(--border);">
+        <div class="panel-head" style="margin-bottom:8px;">
+          <span style="font-size:12px;font-weight:700;color:var(--text-muted);">記録ログ</span>
+          <button id="btn-mobile-copy-log" class="subtle-btn" type="button">コピー</button>
+        </div>
+        <div id="mobile-timeline" class="timeline-list"></div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Settings Drawer -->
+  <aside id="drawer-settings" class="drawer" aria-label="設定">
+    <div class="drawer-head">
+      <h2 class="drawer-title">設定・折りたたみ表示</h2>
+      <button class="icon-btn" data-close-drawer type="button" aria-label="閉じる">✕</button>
+    </div>
+    <div class="drawer-body">
+      <div class="setting-item">
+        <div>
+          <div class="setting-title">スタンド表示（半折りフレックス）</div>
+          <div class="setting-desc">上画面にタイマー＆一時薬剤、下画面に操作リスト</div>
+        </div>
+        <button id="toggle-flex-mode" class="toggle-switch" type="button" role="switch" aria-checked="false"></button>
+      </div>
+
+      <div class="setting-item">
+        <div>
+          <div class="setting-title">ライトテーマ</div>
+          <div class="setting-desc">明るい場所・回復室向け（既定は暗所ダーク）</div>
+        </div>
+        <button id="toggle-light-theme" class="toggle-switch" type="button" role="switch" aria-checked="false"></button>
+      </div>
+
+      <div class="setting-item">
+        <div>
+          <div class="setting-title">チェック後に次項目を読み上げ</div>
+          <div class="setting-desc">画面を見ずに耳で次の確認事項を把握</div>
+        </div>
+        <button id="toggle-auto-read" class="toggle-switch is-on" type="button" role="switch" aria-checked="true"></button>
+      </div>
+
+      <div class="setting-item" style="flex-direction:column;align-items:stretch;gap:8px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <div class="setting-title">読み上げ速度</div>
+          <span id="speech-rate-val" class="mono" style="font-size:13px;color:var(--teal-text);font-weight:700;">1.2x</span>
+        </div>
+        <input id="speech-rate-slider" class="range-slider" type="range" min="0.9" max="1.6" step="0.1" value="1.2" />
+        <button id="btn-test-voice" class="subtle-btn" type="button" style="align-self:flex-start;">音声テスト再生</button>
+      </div>
+
+      <div class="setting-item">
+        <div>
+          <div class="setting-title">完了項目を下へ整理</div>
+          <div class="setting-desc">未完了だけを常に上に残して視認性アップ</div>
+        </div>
+        <button id="toggle-sink-done" class="toggle-switch is-on" type="button" role="switch" aria-checked="true"></button>
+      </div>
+
+      <div style="display:flex;flex-direction:column;gap:8px;padding-top:8px;border-top:1px solid var(--border);">
+        <button id="btn-new-case" class="primary-btn" type="button" style="background:var(--amber);color:#0b0e12;">
+          新しい症例を開始（全リセット）
+        </button>
+        <button id="btn-reset-custom" class="subtle-btn" type="button" style="height:38px;justify-content:center;">
+          編集した項目を初期状態に戻す
+        </button>
+      </div>
+
+      <div class="disclaimer">
+        データはすべて端末内（localStorage）のみに保存され、外部へ送信されません。Android Chrome のメニューから「ホーム画面に追加」でオフラインPWAとしてインストールできます。
+      </div>
+    </div>
+  </aside>
+
+  <!-- Floating Toast Stack -->
+  <div id="toast-stack" class="toast-stack" aria-live="polite"></div>
+
+  <script src="./data.js"></script>
+  <script src="./audio.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
