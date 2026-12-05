@@ -1,4 +1,4 @@
-const CACHE_NAME = 'anesflow-v1.0.0';
+const CACHE_NAME = 'anesflow-v1.1.0';
 const ASSETS = [
   './',
   './index.html',

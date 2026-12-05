@@ -232,13 +232,34 @@
     </div>
   </aside>
 
-  <!-- Settings Drawer -->
-  <aside id="drawer-settings" class="drawer" aria-label="設定">
+  <!-- Menu & Settings Drawer -->
+  <aside id="drawer-settings" class="drawer" aria-label="メニュー・設定">
     <div class="drawer-head">
-      <h2 class="drawer-title">設定・折りたたみ表示</h2>
+      <h2 class="drawer-title">メニュー・設定</h2>
       <button class="icon-btn" data-close-drawer type="button" aria-label="閉じる">✕</button>
     </div>
     <div class="drawer-body">
+      <!-- Mode Switcher -->
+      <div class="mode-menu-section">
+        <div class="mode-menu-label">チェックリストモード</div>
+        <div class="mode-menu-grid">
+          <button id="btn-mode-normal" class="mode-card is-active" type="button">
+            <div class="mode-card-top">
+              <span class="mode-card-title">通常チェック</span>
+              <span class="tag tag-teal">5フェーズ</span>
+            </div>
+            <div class="mode-card-desc">挿管時・挿管後・維持(5/30分)・終了前・抜管後</div>
+          </button>
+          <button id="btn-mode-handover" class="mode-card" type="button">
+            <div class="mode-card-top">
+              <span class="mode-card-title">申し送りチェック</span>
+              <span id="menu-handover-badge" class="tag tag-amber mono">0 / 27</span>
+            </div>
+            <div class="mode-card-desc">麻酔科医交代時の handover（術前・麻酔・体液・術後・目で確認）</div>
+          </button>
+        </div>
+      </div>
+
       <div class="setting-item">
         <div>
           <div class="setting-title">スタンド表示（半折りフレックス）</div>

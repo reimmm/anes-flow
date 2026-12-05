@@ -16,8 +16,11 @@
   function createDefaultState() {
     return {
       caseStartAt: Date.now(),
+      appMode: 'normal', // 'normal' | 'handover'
       currentPhase: 'intubation',
       checked: {},
+      handoverChecked: {},
+      handoverFilter: 'all',
       tubeDepth: '',
       customItems: {}, // { [phaseId]: [{ id, text, sub, speech }] }
       removedIds: [],
@@ -602,11 +605,145 @@
   }
 
   // =========================================================================
+  // Handover Mode Helpers
+  // =========================================================================
+  function getAllHandoverItems() {
+    return (DATA.handoverSections || []).flatMap((sec) => sec.items);
+  }
+
+  function getHandoverProgress() {
+    const all = getAllHandoverItems();
+    const done = all.filter((it) => state.handoverChecked && state.handoverChecked[it.id]).length;
+    return { done, total: all.length };
+  }
+
+  function renderMenuModeState() {
+    const isHo = state.appMode === 'handover';
+    document.getElementById('btn-mode-normal')?.classList.toggle('is-active', !isHo);
+    document.getElementById('btn-mode-handover')?.classList.toggle('is-active', isHo);
+    const badge = document.getElementById('menu-handover-badge');
+    if (badge) {
+      const pr = getHandoverProgress();
+      badge.textContent = `${pr.done} / ${pr.total}`;
+    }
+  }
+
+  function setAppMode(mode) {
+    AUDIO.unlock();
+    state.appMode = mode === 'handover' ? 'handover' : 'normal';
+    state.editMode = false;
+    AUDIO.tone('tap');
+    saveState();
+    closeAllDrawers();
+    renderMenuModeState();
+    renderPhaseNav();
+    renderPhaseContent();
+    renderFooter();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    showToast(state.appMode === 'handover' ? '申し送り（交代時 handover）モード' : '通常チェックモードに戻りました');
+  }
+
+  function toggleHandoverItem(item, visibleItems) {
+    AUDIO.unlock();
+    if (!state.handoverChecked) state.handoverChecked = {};
+    const nextVal = !state.handoverChecked[item.id];
+    state.handoverChecked[item.id] = nextVal;
+
+    if (nextVal) {
+      const allProg = getHandoverProgress();
+      const remaining = visibleItems.filter((it) => !state.handoverChecked[it.id]);
+      if (allProg.done === allProg.total && allProg.total > 0) {
+        addLog('✓ 麻酔科医交代時 handover チェック完了');
+        AUDIO.tone('complete');
+        AUDIO.speak('交代時の申し送りチェック、すべて完了しました');
+        showToast('申し送りチェック完了！');
+      } else if (remaining.length === 0) {
+        AUDIO.tone('complete');
+        AUDIO.speak('このカテゴリは完了しました');
+      } else {
+        AUDIO.tone('check');
+        if (state.prefs.autoReadNext) {
+          const nextItem = remaining[0];
+          AUDIO.speak(`次、${nextItem.speech || nextItem.text}`);
+        }
+      }
+    } else {
+      AUDIO.tone('uncheck');
+    }
+
+    saveState();
+    renderMenuModeState();
+    renderPhaseNav();
+    renderPhaseContent();
+    renderFooter();
+  }
+
+  function resetHandoverChecklist() {
+    state.handoverChecked = {};
+    state.handoverFilter = 'all';
+    addLog('申し送りチェックをリセット');
+    saveState();
+    renderMenuModeState();
+    renderPhaseNav();
+    renderPhaseContent();
+    renderFooter();
+    AUDIO.tone('tap');
+    showToast('申し送りチェックをリセットしました');
+  }
+
+  // =========================================================================
   // Renderers
   // =========================================================================
   function renderPhaseNav() {
     const nav = document.getElementById('phase-nav');
     if (!nav) return;
+
+    if (state.appMode === 'handover') {
+      nav.className = 'handover-nav';
+      const sections = DATA.handoverSections || [];
+      const pills = [
+        `<button class="handover-pill ${state.handoverFilter === 'all' ? 'is-active' : ''}" data-ho-filter="all" type="button">すべて</button>`,
+        ...sections.map((sec) => {
+          const done = sec.items.filter((i) => state.handoverChecked?.[i.id]).length;
+          const allDone = done === sec.items.length;
+          const cls = [
+            'handover-pill',
+            state.handoverFilter === sec.id ? 'is-active' : '',
+            sec.isVisual && !allDone ? 'is-visual' : '',
+            allDone ? 'is-done-cat' : ''
+          ]
+            .filter(Boolean)
+            .join(' ');
+          return `<button class="${cls}" data-ho-filter="${sec.id}" type="button">${escapeHtml(sec.shortLabel)} <span class="mono" style="font-size:11px;opacity:0.8;">${done}/${sec.items.length}</span></button>`;
+        })
+      ].join('');
+
+      nav.innerHTML = `
+        <div class="handover-top-row">
+          <button id="btn-back-normal" class="back-mode-btn" type="button">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>
+            通常チェックへ戻る
+          </button>
+          <span class="tag tag-amber">HANDOVER MODE</span>
+        </div>
+        <div class="handover-pills">${pills}</div>
+      `;
+
+      document.getElementById('btn-back-normal')?.addEventListener('click', () => setAppMode('normal'));
+      nav.querySelectorAll('[data-ho-filter]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          AUDIO.unlock();
+          AUDIO.tone('tap');
+          state.handoverFilter = btn.dataset.hoFilter;
+          saveState();
+          renderPhaseNav();
+          renderPhaseContent();
+        });
+      });
+      return;
+    }
+
+    nav.className = 'phase-nav';
     nav.innerHTML = DATA.phases
       .map((p, idx) => {
         const prog = getPhaseProgress(p);
@@ -645,8 +782,8 @@
     });
   }
 
-  function renderCheckItemHtml(item) {
-    const done = !!state.checked[item.id];
+  function renderCheckItemHtml(item, checkedMap = state.checked) {
+    const done = !!(checkedMap && checkedMap[item.id]);
     const emphasisClass =
       item.emphasis === 'critical'
         ? 'is-critical'
@@ -672,6 +809,12 @@
         .map((l) => `<span class="tag tag-amber">${escapeHtml(l.name)}</span>`)
         .join('');
       activeLinesInline = `<div class="check-extra">${pills}</div>`;
+    }
+
+    // Recorded tube depth auto-reference in handover mode
+    let tubeDepthInline = '';
+    if (item.showTubeDepth && state.tubeDepth) {
+      tubeDepthInline = `<div class="check-extra"><span class="tag tag-teal mono">記録済: 門歯 ${escapeHtml(state.tubeDepth)} cm</span></div>`;
     }
 
     // Inline tube depth input
@@ -702,9 +845,10 @@
       `;
     }
 
-    const deleteBtn = state.editMode
-      ? `<button class="item-delete-btn" data-delete-item="${item.id}" type="button" title="この項目を削除" aria-label="削除">✕</button>`
-      : '';
+    const deleteBtn =
+      state.appMode === 'normal' && state.editMode
+        ? `<button class="item-delete-btn" data-delete-item="${item.id}" type="button" title="この項目を削除" aria-label="削除">✕</button>`
+        : '';
 
     return `
       <div class="check-item ${emphasisClass} ${done ? 'is-done' : ''}" data-item-id="${item.id}" role="checkbox" aria-checked="${done}" tabindex="0">
@@ -720,6 +864,7 @@
           </div>
           ${item.sub ? `<div class="check-sub">${escapeHtml(item.sub)}</div>` : ''}
           ${extraHtml}
+          ${tubeDepthInline}
           ${activeLinesInline}
         </div>
         ${deleteBtn}
@@ -780,18 +925,85 @@
   }
 
   function renderPhaseContent() {
+    const container = document.getElementById('phase-content');
+    const bannerSlot = document.getElementById('context-banner-slot');
+    const editBtn = document.getElementById('btn-edit-mode');
+
+    // Handover Mode (麻酔科医交代時のhandover)
+    if (state.appMode === 'handover') {
+      document.getElementById('phase-title').textContent = '麻酔科医交代時の handover';
+      document.getElementById('phase-subtitle').textContent = '術前評価・麻酔関連・体液・術後管理・目で見て確認';
+
+      if (editBtn) {
+        editBtn.classList.remove('is-active');
+        editBtn.textContent = 'リセット';
+        editBtn.title = '申し送りチェックをリセット（次の交代用）';
+      }
+
+      const remiPaused = state.activeLines.find((l) => l.presetId === 'remi_pause');
+      if (remiPaused) {
+        const mins = Math.floor((Date.now() - remiPaused.startedAt) / 60000);
+        bannerSlot.innerHTML = `
+          <div class="context-banner">
+            <span>注意：現在レミフェンタニル一時OFF中（${mins}分経過）— 交代先へ必ず伝達！</span>
+          </div>
+        `;
+      } else {
+        bannerSlot.innerHTML = '';
+      }
+
+      const sections = (DATA.handoverSections || []).filter(
+        (s) => state.handoverFilter === 'all' || s.id === state.handoverFilter
+      );
+      const visibleItems = sections.flatMap((s) => s.items);
+      const hoChecked = state.handoverChecked || {};
+
+      let html = '';
+      sections.forEach((sec) => {
+        const doneCount = sec.items.filter((i) => hoChecked[i.id]).length;
+        const ordered = state.prefs.sinkDone
+          ? [...sec.items.filter((i) => !hoChecked[i.id]), ...sec.items.filter((i) => hoChecked[i.id])]
+          : sec.items;
+
+        html += `
+          <div class="section-divider ${sec.isVisual ? 'is-visual' : ''}">
+            <span>${escapeHtml(sec.title)}</span>
+            <span class="section-divider-count">${doneCount}/${sec.items.length}</span>
+          </div>
+          <div class="checklist">
+            ${ordered.map((it) => renderCheckItemHtml(it, hoChecked)).join('')}
+          </div>
+        `;
+      });
+
+      container.innerHTML = html;
+      container.querySelectorAll('[data-item-id]').forEach((row) => {
+        const handler = () => {
+          const item = visibleItems.find((i) => i.id === row.dataset.itemId);
+          if (item) toggleHandoverItem(item, visibleItems);
+        };
+        row.addEventListener('click', handler);
+        row.addEventListener('keydown', (e) => {
+          if (e.key === ' ' || e.key === 'Enter') {
+            e.preventDefault();
+            handler();
+          }
+        });
+      });
+      return;
+    }
+
     const phase = getPhaseById(state.currentPhase);
     document.getElementById('phase-title').textContent = phase.title;
     document.getElementById('phase-subtitle').textContent = phase.subtitle;
 
-    const editBtn = document.getElementById('btn-edit-mode');
     if (editBtn) {
       editBtn.classList.toggle('is-active', state.editMode);
       editBtn.textContent = state.editMode ? '編集終了' : '編集';
+      editBtn.title = '項目の追加・削除';
     }
 
     // Contextual Banner: Remi paused reminder when in post_intubation or maintenance
-    const bannerSlot = document.getElementById('context-banner-slot');
     const remiPaused = state.activeLines.find((l) => l.presetId === 'remi_pause');
     if (remiPaused && (phase.id === 'post_intubation' || phase.id === 'maintenance')) {
       const mins = Math.floor((Date.now() - remiPaused.startedAt) / 60000);
@@ -813,8 +1025,6 @@
     } else {
       bannerSlot.innerHTML = '';
     }
-
-    const container = document.getElementById('phase-content');
 
     // Special Dual-Cycle Layout for Maintenance Phase (5 min vs 30 min)
     if (phase.isMaintenance) {
@@ -854,7 +1064,7 @@
               <button id="btn-m5-complete" class="is-complete-cycle" type="button">確認済・5分リセット</button>
             </div>
             <div class="checklist" id="list-maint-short">
-              ${sortList(shortItems).map(renderCheckItemHtml).join('')}
+              ${sortList(shortItems).map((it) => renderCheckItemHtml(it)).join('')}
             </div>
             ${
               state.editMode
@@ -886,7 +1096,7 @@
               <button id="btn-m30-complete" class="is-complete-cycle is-long" type="button">確認済・30分リセット</button>
             </div>
             <div class="checklist" id="list-maint-long">
-              ${sortList(longItems).map(renderCheckItemHtml).join('')}
+              ${sortList(longItems).map((it) => renderCheckItemHtml(it)).join('')}
             </div>
             ${
               state.editMode
@@ -936,7 +1146,7 @@
         state.prefs.sinkDone && !state.editMode
           ? [...g.items.filter((i) => !state.checked[i.id]), ...g.items.filter((i) => state.checked[i.id])]
           : g.items;
-      html += `<div class="checklist">${ordered.map(renderCheckItemHtml).join('')}</div>`;
+      html += `<div class="checklist">${ordered.map((it) => renderCheckItemHtml(it)).join('')}</div>`;
     });
 
     if (state.editMode) {
@@ -978,6 +1188,20 @@
   }
 
   function renderFooter() {
+    const nextBtn = document.getElementById('btn-next-phase');
+    const nextLabel = document.getElementById('next-phase-label');
+
+    if (state.appMode === 'handover') {
+      const prog = getHandoverProgress();
+      const pct = prog.total ? Math.round((prog.done / prog.total) * 100) : 0;
+      document.getElementById('footer-progress-text').textContent = `${prog.done} / ${prog.total} 完了`;
+      document.getElementById('footer-bar-fill').style.width = `${pct}%`;
+      const allDone = prog.done === prog.total && prog.total > 0;
+      nextLabel.textContent = allDone ? '申し送り完了・通常へ' : '通常チェックへ戻る';
+      nextBtn.classList.toggle('is-ready', allDone);
+      return;
+    }
+
     const phase = getPhaseById(state.currentPhase);
     const prog = getPhaseProgress(phase);
     const pct = prog.total ? Math.round((prog.done / prog.total) * 100) : 0;
@@ -987,8 +1211,6 @@
 
     const idx = DATA.phases.findIndex((p) => p.id === state.currentPhase);
     const nextPhase = DATA.phases[idx + 1];
-    const nextBtn = document.getElementById('btn-next-phase');
-    const nextLabel = document.getElementById('next-phase-label');
 
     if (nextPhase) {
       nextLabel.textContent = `次：${nextPhase.shortLabel}`;
@@ -1540,6 +1762,7 @@
     if (el) el.classList.add('is-open');
     if (id === 'drawer-rx') renderRxDrawer();
     if (id === 'drawer-lines') renderAllLivePanels();
+    if (id === 'drawer-settings') renderMenuModeState();
   }
 
   function closeAllDrawers() {
@@ -1562,6 +1785,7 @@
 
     saveState();
     closeAllDrawers();
+    renderMenuModeState();
     renderPhaseNav();
     renderPhaseContent();
     renderFooter();
@@ -1602,9 +1826,31 @@
       openDrawer('drawer-settings');
     });
 
+    // Menu mode switch buttons
+    document.getElementById('btn-mode-normal')?.addEventListener('click', () => setAppMode('normal'));
+    document.getElementById('btn-mode-handover')?.addEventListener('click', () => setAppMode('handover'));
+
     // Read current first unchecked item
     document.getElementById('btn-read-current').addEventListener('click', () => {
       AUDIO.unlock();
+      if (state.appMode === 'handover') {
+        const sections = (DATA.handoverSections || []).filter(
+          (s) => state.handoverFilter === 'all' || s.id === state.handoverFilter
+        );
+        const list = sections.flatMap((s) => s.items);
+        const next = list.find((i) => !(state.handoverChecked && state.handoverChecked[i.id]));
+        if (!next) {
+          AUDIO.tone('complete');
+          AUDIO.speak('申し送りチェックはすべて完了しています');
+          showToast('申し送りチェックは完了しています');
+        } else if (state.prefs.audioMode !== 'voice') {
+          showToast(`次: ${next.text}`);
+        } else {
+          AUDIO.speak(next.speech || next.text);
+        }
+        return;
+      }
+
       const phase = getPhaseById(state.currentPhase);
       const list = phase.isMaintenance
         ? [
@@ -1626,8 +1872,19 @@
       }
     });
 
-    // Edit mode toggle
+    // Edit mode toggle (or Reset Handover when in handover mode)
     document.getElementById('btn-edit-mode').addEventListener('click', () => {
+      if (state.appMode === 'handover') {
+        AUDIO.unlock();
+        if (getHandoverProgress().done === 0) {
+          showToast('チェック項目はすでに空です');
+          return;
+        }
+        if (confirm('申し送りチェックをリセットして次の交代に備えますか？')) {
+          resetHandoverChecklist();
+        }
+        return;
+      }
       state.editMode = !state.editMode;
       renderPhaseContent();
     });
@@ -1635,6 +1892,10 @@
     // Bottom Next Phase button
     document.getElementById('btn-next-phase').addEventListener('click', () => {
       AUDIO.unlock();
+      if (state.appMode === 'handover') {
+        setAppMode('normal');
+        return;
+      }
       const idx = DATA.phases.findIndex((p) => p.id === state.currentPhase);
       const next = DATA.phases[idx + 1];
       if (next) {
@@ -1801,6 +2062,7 @@
 
   function init() {
     applyPreferences();
+    renderMenuModeState();
     renderPresetChipsInto(document.getElementById('desktop-line-presets'));
     renderPresetChipsInto(document.getElementById('mobile-line-presets'));
     renderPhaseNav();

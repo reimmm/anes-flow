@@ -355,5 +355,119 @@ window.ANES_DATA = {
       infuseMin: 30,
       note: '30分ごとに速度・副反応・空バッグ確認'
     }
+  ],
+
+  handoverSections: [
+    {
+      id: 'preop',
+      shortLabel: '術前評価',
+      title: '術前評価のポイント',
+      items: [
+        { id: 'ho-preop-1', text: '患者の疾患と予定手術術式', speech: '患者の疾患と予定手術術式' },
+        { id: 'ho-preop-2', text: '病歴上の重大な疾患と重症度', speech: '病歴上の重大な疾患と重症度' },
+        { id: 'ho-preop-3', text: 'アレルギー', speech: 'アレルギー' },
+        { id: 'ho-preop-4', text: '服用薬', speech: '服用薬' },
+        { id: 'ho-preop-5', text: '術前検査の異常値', speech: '術前検査の異常値' }
+      ]
+    },
+    {
+      id: 'anes',
+      shortLabel: '麻酔関連',
+      title: '麻酔関連事項',
+      items: [
+        { id: 'ho-anes-1', text: '気道確保法および問題点', speech: '気道確保法および問題点', showTubeDepth: true },
+        { id: 'ho-anes-2', text: '麻酔法と使用薬', speech: '麻酔法と使用薬' },
+        { id: 'ho-anes-3', text: '麻酔薬などへの反応', speech: '麻酔薬などへの反応' },
+        {
+          id: 'ho-anes-4',
+          text: '麻酔薬、オピオイド、筋弛緩薬の次回投与時期と量',
+          speech: '麻酔薬、オピオイド、筋弛緩薬の次回投与時期と量',
+          checkActiveLines: true
+        },
+        { id: 'ho-anes-5', text: '人工呼吸器の設定', speech: '人工呼吸器の設定' },
+        { id: 'ho-anes-6', text: '術中バイタルサイン', speech: '術中バイタルサイン' },
+        { id: 'ho-anes-7', text: '術中検査所見', speech: '術中検査所見' }
+      ]
+    },
+    {
+      id: 'fluid',
+      shortLabel: '体液',
+      title: '体液バランス',
+      items: [
+        { id: 'ho-fluid-1', text: 'これまでの推定出血量と今後の出血量予想', speech: 'これまでの推定出血量と今後の出血量予想' },
+        { id: 'ho-fluid-2', text: '輸血量と輸血用血液の準備状態', speech: '輸血量と輸血用血液の準備状態' },
+        { id: 'ho-fluid-3', text: '輸液量', speech: '輸液量' },
+        { id: 'ho-fluid-4', text: '尿量：総量、過去1〜2時間の尿量', speech: '尿量、総量と過去1から2時間の尿量' }
+      ]
+    },
+    {
+      id: 'postop',
+      shortLabel: '術後管理',
+      title: '術後管理',
+      items: [
+        {
+          id: 'ho-postop-1',
+          text: '術後鎮痛法（具体的に）：術中に投与すべき薬物、IV-PCAや硬膜外腔投与薬物の組成',
+          speech: '術後鎮痛法、術中投与薬物、IV-PCAや硬膜外の組成'
+        },
+        { id: 'ho-postop-2', text: '術後気道管理方針', speech: '術後気道管理方針' },
+        { id: 'ho-postop-3', text: '術後管理場所（PACUか、ICUか）', speech: '術後管理場所、PACUかICUか' },
+        { id: 'ho-postop-4', text: '術後に予測される問題点', speech: '術後に予測される問題点' }
+      ]
+    },
+    {
+      id: 'visual',
+      shortLabel: '目で確認',
+      title: '目で見て確認',
+      isVisual: true,
+      items: [
+        {
+          id: 'ho-vis-1',
+          text: '実際の気管挿管や声門上器具の固定状況',
+          speech: '実際の気管挿管や声門上器具の固定状況',
+          emphasis: 'attention',
+          showTubeDepth: true
+        },
+        {
+          id: 'ho-vis-2',
+          text: '静脈路の挿入部位',
+          speech: '静脈路の挿入部位',
+          emphasis: 'attention'
+        },
+        {
+          id: 'ho-vis-3',
+          text: '動脈カテーテルの挿入部位や動脈圧波形、採血可能かなどのチェック',
+          speech: '動脈カテーテルの挿入部位、波形、採血可能かチェック',
+          emphasis: 'attention'
+        },
+        {
+          id: 'ho-vis-4',
+          text: '人工呼吸器のセッティングと人工呼吸器の作動、呼吸パラメータ',
+          speech: '人工呼吸器のセッティング、作動、呼吸パラメータ',
+          emphasis: 'attention'
+        },
+        {
+          id: 'ho-vis-5',
+          text: '薬物の確認：1つずつラベルや濃度も含めて確認、薬物への患者の反応',
+          speech: '薬物の確認、ラベルと濃度を1つずつ確認',
+          emphasis: 'attention',
+          checkActiveLines: true
+        },
+        {
+          id: 'ho-vis-6',
+          text: 'シリンジポンプの作動状況、薬液残量',
+          speech: 'シリンジポンプの作動状況と薬液残量',
+          emphasis: 'attention'
+        },
+        {
+          id: 'ho-vis-7',
+          text: '交代直前に患者のバイタルサインを再確認',
+          speech: '交代直前に患者のバイタルサインを再確認',
+          emphasis: 'critical',
+          badge: '交代直前'
+        }
+      ]
+    }
   ]
 };
+
